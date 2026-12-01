@@ -221,6 +221,25 @@ The Div2 bounds also carry the + 56 u³ term from `DWDivDW2`.
 | Accurate | Unnormalized | 28 | 10 |
 | Sloppy | Unnormalized | 19 | 10 |
 
+### Lazy products
+
+With `XDW_NORM_MODE=U`, a sum of products is evaluated in one pass. `x * y` on two `DW`s or two `XDW`s returns a `ProductSum`. It is a value of the same type, holding the product, that also remembers the two factors. When temporary products are joined by `+` and `-` and the result is added to a value, stored or used with `+=`, the sum is computed from the factors. Every real product runs as `DWTimesDW2Unnorm`, the products are summed with the selected `AddMode`, and the value is added with Madd.
+
+```cpp
+// -DXDW_NORM_MODE=U
+XDW<float> r = a * b - c * d + z;      // fused
+acc += x[i] * y[i];                    // fused
+DW<double> m2 = e * e - p * p;         // fused
+
+auto q = a * b;
+XDW<float> s = q + z;                  // eager: named product
+XDW<float> t = conj( a * b ) + z;      // eager: another operation in between
+```
+
+- **Only temporaries fuse.** A named product, or one passed through any other operation (`/`, `conj`, `sqrt`, a mixed `DW`/`XDW` operand, a function call), behaves as the ordinary type. The compiler drops the normal product when only the factors are used.
+
+To keep a product eager under `U`, convert it to the plain type first: `XDW<T>( a * b ) + z`. The other norm modes are not affected.
+
 ## Building blocks
 
 The double-word algorithms live in `XDW_ARTH` (`src/XDWarith.h`), and the error-free transforms in `src/XDWerrorFree.h`. They are usable directly on raw `(hi, lo)` words.
