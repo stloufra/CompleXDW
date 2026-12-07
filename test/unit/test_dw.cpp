@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cfenv>
 #include <cmath>
+#include <limits>
 #include <string>
 
 #include "mpfr_support.h"
@@ -291,6 +292,33 @@ test_precision_conversion( Source& src )
    unit::verdict_bound( normalized ? worst / U2< float > : 1e9, 0.5 + u );
 }
 
+using DDLimits = std::numeric_limits< DW< double > >;
+using FFLimits = std::numeric_limits< DW< float > >;
+static_assert( DDLimits::is_specialized && !DDLimits::is_iec559 );
+static_assert( DDLimits::digits == 106 && DDLimits::digits10 == 31 && DDLimits::max_digits10 == 33 );
+static_assert( FFLimits::digits == 48 && FFLimits::digits10 == 14 && FFLimits::max_digits10 == 16 );
+static_assert( DDLimits::epsilon().hi() == 0x1p-104 && FFLimits::epsilon().hi() == 0x1p-46f );
+static_assert( DDLimits::min().hi() == 0x1p-969 && FFLimits::min().hi() == 0x1p-102f );
+static_assert( DDLimits::min_exponent == -968 && DDLimits::min_exponent10 == -291 );
+static_assert( FFLimits::min_exponent == -101 && FFLimits::min_exponent10 == -30 );
+static_assert( DDLimits::max().lo() == 0x1p970 - 0x1p917 && FFLimits::max().lo() == 0x1p103f - 0x1p79f );
+static_assert( DDLimits::lowest().hi() == -DDLimits::max().hi() && DDLimits::lowest().lo() == -DDLimits::max().lo() );
+
+template< typename T >
+static void
+test_limits()
+{
+   using L = std::numeric_limits< DW< T > >;
+   unit::announce( "numeric_limits", "max normalized, min lo normal" );
+   const DW< T > top = L::max(), bottom = L::min();
+   const T lo_up = std::nextafter( top.lo(), std::numeric_limits< T >::infinity() );
+   const T lo_of_min = bottom.hi() * std::numeric_limits< T >::epsilon() / 2;
+   const DW< T > above_one = DW< T >( 1 ) + L::epsilon();
+   unit::verdict( top.hi() + top.lo() == top.hi() && std::isinf( top.hi() + lo_up )
+                  && std::isnormal( lo_of_min ) && !std::isnormal( lo_of_min / 2 )
+                  && above_one.hi() == T( 1 ) && above_one.lo() == L::epsilon().hi() );
+}
+
 template< typename T >
 static void
 run( const char* type, unsigned long seed )
@@ -303,6 +331,8 @@ run( const char* type, unsigned long seed )
    test_exact_functions< T >( src );
    unit::section( std::string( "DW<" ) + type + ">: conversions", std::to_string( SAMPLES ) + " samples per check" );
    test_conversions< T >( src );
+   unit::section( std::string( "DW<" ) + type + ">: limits", "std::numeric_limits< DW< T > >" );
+   test_limits< T >();
 }
 
 int
