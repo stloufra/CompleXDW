@@ -76,6 +76,7 @@ Add the repository root to the include path. There is nothing to build.
 
 - **Construction:** a wider value is split into `hi` and `lo`, so `DW<float>(double)` keeps 48 of the 53 bits. Conversion back is explicit and exact into a wider type: `DW<float>` > `double` gives `hi + lo`. Otherwise it gives `hi`.
 - **Precision casts:** `DW<double>` <-> `DW<float>` conversions are explicit. Going up is exact. Going down rounds to 48 bits.
+- **Limits:** `std::numeric_limits<DW<T>>` for scalar `T`, as in the QD library. `digits` is 106 (double-double) or 48 (float-float), `epsilon()` is 2⁻¹⁰⁴ or 2⁻⁴⁶. `min()` is the smallest value whose `lo` is still normal (2⁻⁹⁶⁹ or 2⁻¹⁰²). `max()` is the largest pair that does not overflow.
 
 ### `XDW<T>`: complex double-word
 
@@ -292,7 +293,7 @@ If you use CompleXDW, please cite:
 
 ## GPU
 
-All scalar operations are `__host__ __device__` under `nvcc` and `hipcc`. On the device they use the correctly rounded `__dadd_rn`/`__fmul_rn`/`__fma_rn`/… intrinsics, so the compiler cannot contract or reorder them. With `NDEBUG`, everything is force-inlined.
+All scalar operations are `__host__ __device__` under `nvcc` and `hipcc`. On the device they use the correctly rounded `__dadd_rn`/`__fmul_rn`/`__fma_rn`/… intrinsics, so the compiler cannot contract or reorder them. With `NDEBUG` or `XDW_FORCE_INLINE`, everything is force-inlined (`always_inline`, `__forceinline__` on the GPU). g++ otherwise keeps many DW operations out of line, which costs 2–3× in SIMD code.
 
 ## Tests
 

@@ -2,6 +2,8 @@
 #define DW_H
 
 #include <cmath>
+#include <concepts>
+#include <limits>
 #include <type_traits>
 
 #include "src/XDWerrorFree.h"
@@ -468,6 +470,46 @@ sqrt( const DW< T >& x )
    XDW_ARTH::DWSqrt( x.hi(), x.lo(), &h, &l );
    return DW< T >( h, l );
 }
+
+namespace std {
+
+// As in the QD library: 2p significand bits, epsilon the square of the epsilon of T
+// (2^-104 for DW<double>, 2^-46 for DW<float>).
+// min keeps lo normal, so all 2p bits hold; max has the largest lo that still rounds to hi.
+template< std::floating_point T >
+class numeric_limits< DW< T > > : public numeric_limits< T >
+{
+   using Base = numeric_limits< T >;
+
+  public:
+   static constexpr bool is_iec559 = false;
+   static constexpr int digits = 2 * Base::digits;
+   static constexpr int digits10 = ( digits - 1 ) * 30103 / 100000;
+   static constexpr int max_digits10 = 2 + digits * 30103 / 100000;
+   static constexpr int min_exponent = Base::min_exponent + Base::digits;
+   static constexpr int min_exponent10 = ( min_exponent - 1 ) * 30103 / 100000;
+
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > min() noexcept { return DW< T >( Base::min() * 2 / Base::epsilon(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > max() noexcept { return DW< T >( Base::max(), Base::max() * Base::epsilon() / 4 ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > lowest() noexcept { return DW< T >( -max().hi(), -max().lo() ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > epsilon() noexcept { return DW< T >( Base::epsilon() * Base::epsilon(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > round_error() noexcept { return DW< T >( Base::round_error(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > infinity() noexcept { return DW< T >( Base::infinity(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > quiet_NaN() noexcept { return DW< T >( Base::quiet_NaN(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > signaling_NaN() noexcept { return DW< T >( Base::signaling_NaN(), T( 0 ) ); }
+   XDW_CUDA_CALLABLE
+   static constexpr DW< T > denorm_min() noexcept { return DW< T >( Base::denorm_min(), T( 0 ) ); }
+};
+
+}  // namespace std
 
 // May the FMA be with you.
 
